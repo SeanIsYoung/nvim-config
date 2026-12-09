@@ -103,6 +103,14 @@ return {
     opts = {},
     init = function()
       vim.lsp.config("roslyn", {
+        -- an attempt to have it automatically detect new files, otherwise you just have to use:
+        -- `:lsp restart`
+        -- I don't think this has really fixed anything though.
+        capabilities = {
+          workspace = {
+            didChangeWatchedFiles = { dynamicRegistration = true },
+          }
+        },
         settings = {
           ["csharp|completion"] = {
             dotnet_show_completion_items_from_unimported_namespaces = true,
