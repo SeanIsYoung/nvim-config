@@ -1,15 +1,10 @@
+-- Adds coloured highlighting to colour identities.
+--
+-- For example when you specify an rgb or hex value in your html it will set the background
+-- colour of that text to the same colour the value represents.
+
 return {
-  "NvChad/nvim-colorizer.lua",
-  event = "VeryLazy",
-  config = function()
-    require("colorizer").setup({
-      "*", -- all file types
-    }, {
-      RGB = true,
-      RRGGBB = true,
-      names = false,
-      RRGGBBAA = true,
-      AARRGGBB = true,
-    })
-  end,
+  "catgoose/nvim-colorizer.lua",
+  event = "BufReadPre",
+  opts = {},
 }
