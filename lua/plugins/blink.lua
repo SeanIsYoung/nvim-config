@@ -22,9 +22,23 @@
 -- Hence we had claude right up this function below, that adds a callback to forward the key
 -- after the accept action.
 --
--- We can't add a mapping for "(", or "{" because lazyvim enables auto-brackets on blink. A nice feature
--- which adds the associated brackets when you accept. If we re-ouptput the key, we would end up with
--- double brackets.
+-- We have to be careful about brackets though. blink.cmp has a feature `auto-brackets` which will
+-- automatically add brackets if appropriate after accepting a completion. Meaning if we try to output
+-- a bracket again, we will end up with double brackets. Which isn't what we want.
+--
+-- The simple solution is to have the brackets `accept` and swallow the key. That way we wouldn't double
+-- up. But that wouldn't always work, for example with an array, we might type `arr_var[`. But because
+-- an array is a variable in it's own right it, `auto-brackets` wouldn't run. And if we're back to
+-- swallowing the key we wouldn't get anything output.
+--
+-- Technically this isn't much of an issue. Remember our original issue is that the import lines weren't
+-- being added. But an array is unlikely to have an import statement associated with it so we don't need
+-- to accept.
+--
+-- While we're at it though, Claude proposed a more complete solution handles both cases so we might as
+-- well use that instead. It calls the accept action, and then checks to see if the brackets were
+-- inserted. If a bracket was already inserted then it doesn't insert do anything, but if it wasn't,
+-- one is added. Tada.
 
 return {
   {
@@ -32,33 +46,51 @@ return {
     optional = true,
     opts = function(_, opts)
       opts.completion = vim.tbl_deep_extend("force", opts.completion or {}, {
+        -- Disable preselect. We have to actively select a completion using `Ctrl + N`
         list = { selection = { preselect = false } },
       })
 
-      local function accept_and_type(key)
+      local function accept_and_type(key, skip_if_bracketed)
         return function(cmp)
           if not (cmp.is_menu_visible() and cmp.get_selected_item()) then
-            return false -- nothing selected: fall through and type the key
+            return false -- nothing selected: fall through and type the key.
           end
           cmp.accept({
             callback = function()
-              -- "m" keeps mappings active, so autopairs still apply
+              if skip_if_bracketed then -- Only run the check for bracketed keys.
+                local col = vim.api.nvim_win_get_cursor(0)[2]
+                local before = vim.api.nvim_get_current_line():sub(col, col)
+                if before == key then
+                  -- auto-brackets already added it, exit early.
+                  return
+                end
+              end
+
+              -- "m" keeps mappings active so autopairs still apply.
               vim.api.nvim_feedkeys(vim.keycode(key), "m", false)
             end,
           })
-          return true -- stop here so fallback doesn't type the key twice
+
+          -- stop here so fallback doesn't type the key twice.
+          -- Falsy outputs indicate a failure and to try the next function.
+          return true
         end
       end
 
-      opts.keymap = opts.keymap or {}
-      for _, key in ipairs({ "<Space>", ".", ",", ";", ":", ")", "]", "}" }) do
+      for _, key in ipairs({ "<Space>", ".", ",", ";", ":", ">", ")", "]", "}" }) do
         opts.keymap[key] = { accept_and_type(key), "fallback" }
+      end
+      for _, key in ipairs({ "<", "(", "[", "{" }) do
+        -- enable the check for auto-brackets
+        opts.keymap[key] = { accept_and_type(key, true), "fallback" }
       end
 
       -- Esc cancels only when something is selected, otherwise it behaves normally
       opts.keymap["<Esc>"] = {
         function(cmp)
-          if cmp.get_selected_item() then return cmp.cancel() end
+          if cmp.get_selected_item() then
+            return cmp.cancel()
+          end
         end,
         "fallback",
       }
