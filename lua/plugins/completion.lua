@@ -57,11 +57,13 @@ return {
           end
           cmp.accept({
             callback = function()
-              if skip_if_bracketed then -- Only run the check for bracketed keys.
+              if skip_if_bracketed then -- only run the check for pair keys.
                 local col = vim.api.nvim_win_get_cursor(0)[2]
-                local before = vim.api.nvim_get_current_line():sub(col, col)
-                if before == key then
-                  -- auto-brackets already added it, exit early.
+                local line = vim.api.nvim_get_current_line()
+                -- auto-brackets leaves the cursor after the pair (`Info()|`),
+                -- so the opening bracket is two characters back
+                if col > 1 and line:sub(col - 1, col - 1) == key then
+                  -- auto-brackets already added the key, exit early.
                   return
                 end
               end
